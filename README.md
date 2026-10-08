@@ -61,7 +61,7 @@ you add `springdoc-openapi` yourself).
 
 ### Seed sample data
 ```bash
-mvn spring-boot:run -Dspring-boot.run.arguments="--seed.run=true,--seed.reset=true"
+mvn spring-boot:run "-Dspring-boot.run.arguments=--seed.run=true --seed.reset=true"
 ```
 This creates the "La Trinidad BAPTC" hub (300 t/week) and 20 staggered cabbage parcels in Atok,
 Benguet, then exits. Run it again anytime with `--seed.reset=true` to wipe and reseed. To seed
@@ -70,7 +70,7 @@ without calling the real weather API, combine it with the offline flag from the 
 ### Running fully offline (no Open-Meteo calls)
 Set `agrocast.weather-mode=synthetic` in `application.properties`, or override at launch:
 ```bash
-mvn spring-boot:run -Dspring-boot.run.arguments="--agrocast.weather-mode=synthetic,--seed.run=true,--seed.reset=true"
+mvn spring-boot:run "-Dspring-boot.run.arguments=--agrocast.weather-mode=synthetic --seed.run=true --seed.reset=true"
 ```
 
 ### Run the tests
