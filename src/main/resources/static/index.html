@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
   :root {
     --paper: #efeee3;
@@ -196,50 +198,29 @@
   }
 
   /* ---------- Strip chart ---------- */
-  .strip {
-    display: flex;
-    align-items: flex-end;
-    gap: 6px;
-    height: 150px;
-    padding: 10px 0 0;
-    position: relative;
+  .strip { --gut: 76px; position: relative; margin-top: 18px; }
+  .strip-plot {
+    position: relative; height: 124px; margin-right: var(--gut);
+    display: flex; align-items: flex-end; gap: 6px;
+    border-bottom: 1px solid var(--line-strong);
   }
-  .strip::before {
-    /* threshold guide at CI = 1.0 */
-    content: "";
-    position: absolute;
-    left: 0; right: 0;
-    top: 40px;
-    border-top: 1px dashed var(--line-strong);
-  }
-  .strip-bar {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
+  .strip-bar { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
   .strip-bar .col {
-    width: 100%;
-    max-width: 30px;
-    border-radius: 2px 2px 0 0;
-    background: var(--sage);
-    transition: height 0.25s ease;
+    width: 100%; max-width: 30px; border-radius: 2px 2px 0 0;
+    background: var(--sage); transition: height 0.25s ease;
   }
   .strip-bar .col.status-normal { background: #8ba38d; }
   .strip-bar .col.status-warning { background: var(--amber); }
   .strip-bar .col.status-high_glut { background: var(--rust); }
-  .strip-bar .day {
-    font-size: 10.5px;
-    color: var(--ink-soft);
-    white-space: nowrap;
-  }
-  .strip-bar .ci {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    color: var(--ink-soft);
-  }
+  .guide { position: absolute; left: 0; right: calc(var(--gut) * -1); border-top: 1px dashed var(--line-strong); pointer-events: none; }
+  .guide span { position: absolute; right: 0; top: -7px; width: calc(var(--gut) - 8px); font-size: 10px; line-height: 1; color: var(--ink-soft); }
+  .guide.glut { border-top-color: var(--rust); }
+  .guide.glut span { color: var(--rust); }
+  .strip-labels { display: flex; gap: 6px; margin: 6px var(--gut) 0 0; }
+  .strip-labels > div { flex: 1; min-width: 0; text-align: center; }
+  .strip-labels .ci { font-family: var(--mono); font-size: 10.5px; color: var(--ink); }
+  .strip-labels .day { font-size: 10.5px; line-height: 1.25; color: var(--ink-soft); }
+  @media (max-width: 760px) { .strip { --gut: 0px; } .guide span { display: none; } }
   .strip-legend {
     display: flex;
     gap: 18px;
@@ -387,6 +368,50 @@
   @media (prefers-reduced-motion: reduce) {
     .strip-bar .col { transition: none; }
   }
+
+  .masthead .demo-tag { display: inline-block; margin-top: 8px; font-size: 12px; padding: 2px 10px; border: 1px solid var(--line-strong); border-radius: 20px; color: var(--ink-soft); }
+  .masthead-right { flex-wrap: wrap; justify-content: flex-end; }
+  #updated-label { font-size: 12px; color: var(--ink-soft); }
+  .hero-figure .ci-value small { font-size: 0.42em; font-weight: 400; margin-left: 3px; }
+  .ledger-tools { display: flex; align-items: center; gap: 14px; }
+  .btn.small { padding: 5px 11px; font-size: 12.5px; }
+  .table-scroll { overflow-x: auto; }
+  table.ledger { min-width: 660px; }
+  .guide.glut span { top: -12px; }
+  .guide:not(.glut) span { top: 3px; }
+  .strip-bar .col.stacked { position: relative; overflow: hidden; }
+  .strip-bar .col .overdue { position: absolute; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,0.55) 0 3px, transparent 3px 6px); }
+  .swatch.hatched { background: repeating-linear-gradient(45deg, #9c4530 0 2px, #d9b3a7 2px 4px); }
+  .masthead-right { margin-left: auto; }
+  .banner { margin: 26px 0 10px; padding: 22px 24px; background: var(--paper-raised); border: 1px solid var(--line); border-left: 6px solid #8ba38d; }
+  .banner[data-status="WARNING"] { border-left-color: var(--amber); }
+  .banner[data-status="HIGH_GLUT"] { border-left-color: var(--rust); }
+  .banner-head { font-family: var(--serif); font-size: 26px; line-height: 1.2; font-weight: 600; margin: 12px 0 8px; letter-spacing: -0.01em; }
+  .banner-sub { margin: 0 0 8px; font-size: 16px; }
+  .banner-todo { margin: 0; font-size: 15px; }
+  .banner-note { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--ink-soft); }
+  .week { display: grid; grid-template-columns: 130px 1fr 120px 96px; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .week-label strong, .week-num strong { display: block; font-weight: 500; }
+  .week-label span, .week-num span { font-size: 12px; color: var(--ink-soft); }
+  .week .status-pill { margin-top: 0; text-align: center; }
+  .gauge { position: relative; height: 16px; background: var(--line); border-radius: 2px; }
+  .gauge-fill { height: 100%; border-radius: 2px; }
+  .gauge-fill.status-normal { background: #8ba38d; }
+  .gauge-fill.status-warning { background: var(--amber); }
+  .gauge-fill.status-high_glut { background: var(--rust); }
+  .gauge-cap { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px solid var(--ink); }
+  details.more { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 14px; }
+  details.more > summary { cursor: pointer; font-family: var(--serif); font-size: 18px; font-weight: 600; }
+  details.more[open] > summary { margin-bottom: 14px; }
+  .glossary dt { font-weight: 500; margin-top: 12px; }
+  .glossary dd { margin: 2px 0 0; color: var(--ink-soft); font-size: 14px; max-width: 70ch; }
+  @media (max-width: 760px) { .week { grid-template-columns: 1fr auto; } .gauge { grid-column: 1 / -1; order: 3; } .banner-head { font-size: 22px; } }
+  .leaflet-container { font-family: var(--sans); font-size: 13px; }
+  .map { height: 380px; margin-top: 4px; border: 1px solid var(--line-strong); background: #dfe3d8; }
+  .map-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 12px; font-size: 13px; color: var(--ink-soft); }
+  .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  #map-msg { margin-top: 8px; }
+  @media (max-width: 760px) { .map { height: 300px; } }
 </style>
 </head>
 <body>
@@ -395,12 +420,14 @@
   <div class="masthead">
     <div>
       <h1>AgroCast</h1>
-      <div class="tagline">Supply congestion early warning — Benguet highland vegetable corridor</div>
+      <div class="tagline">Supply congestion early warning</div>
+      <span class="demo-tag" id="demo-tag" title="Parcels, owners and hub capacity are sample values. Temperatures come from Open-Meteo.">Demo dataset</span>
     </div>
     <div class="masthead-right">
       <label for="hub-select" class="visually-hidden">Trading hub</label>
       <select id="hub-select" disabled><option>Loading hubs…</option></select>
       <span id="today-label"></span>
+      <span id="updated-label"></span>
       <button class="btn secondary" id="refresh-btn">Refresh</button>
     </div>
   </div>
@@ -410,21 +437,23 @@
   </div>
 
   <footer>
-    AgroCast API at <code id="api-base-label"></code> ·
-    High Glut triggers when the projected 7-day volume exceeds 120% of hub capacity ·
-    Data refreshes from live weather when you press Refresh.
+    Demo dataset: parcels, owners and the hub capacity are sample values. Temperatures come from Open-Meteo.
   </footer>
 </div>
 
 <script>
+const DEMO_MODE = true; // set to false once real parcel data is loaded
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+document.getElementById("demo-tag").hidden = !DEMO_MODE;
 const API = ""; // same-origin: dashboard is served by this same Spring Boot app
-const STATUS_LABEL = { NORMAL: "Normal", WARNING: "Warning", HIGH_GLUT: "High Glut" };
+const STATUS_LABEL = { NORMAL: "Okay", WARNING: "Crowded", HIGH_GLUT: "Too crowded" };
+const STATUS_WORD = { mature: "Ready to harvest", growing: "Growing", planned: "Planned", harvested: "Harvested" };
 
 const app = document.getElementById("app");
 const hubSelect = document.getElementById("hub-select");
 const todayLabel = document.getElementById("today-label");
+const updatedLabel = document.getElementById("updated-label");
 const refreshBtn = document.getElementById("refresh-btn");
-document.getElementById("api-base-label").textContent = window.location.origin;
 
 let hubs = [];
 let currentHub = null;
@@ -475,8 +504,7 @@ function renderEmptyNoHub() {
   app.innerHTML = `
     <div class="empty">
       <div class="headline">No trading hub registered yet</div>
-      <p>AgroCast needs at least one hub to compare projected harvest volume against. Create one below,
-      or run <code>mvn spring-boot:run -Dspring-boot.run.arguments="--seed.run=true,--seed.reset=true"</code> for sample data.</p>
+      <p>AgroCast needs at least one hub to compare projected harvest volume against. Create one below, or ask your team admin to load the sample data.</p>
       <form id="hub-form">
         <input id="new-hub-name" placeholder="Hub name, e.g. La Trinidad BAPTC" required>
         <input id="new-hub-cap" type="number" min="1" step="1" placeholder="Weekly absorption limit (tons)" required>
@@ -502,69 +530,111 @@ function renderEmptyNoHub() {
   });
 }
 
-function heroTemplate(forecast) {
-  const s = forecast.summary;
+function bannerTemplate(forecast) {
+  const s = forecast.summary, cap = forecast.baselineCapacityTonsPerWeek;
   const peak = forecast.daily.reduce((a, b) => (b.congestionIndex > a.congestionIndex ? b : a));
-  let headline, sub;
+  const name = esc(forecast.hubName), tons = peak.rolling7dTons.toFixed(0);
+  const days = Math.round((new Date(s.peakWindowStart) - new Date(forecast.generatedOn)) / 86400000);
+  const when = days <= 0 ? "this week" : `in ${days} day${days === 1 ? "" : "s"}, around ${fmtDate(s.peakWindowStart)}`;
+  let head, sub, todo = "";
   if (s.overallStatus === "HIGH_GLUT") {
-    const inDays = Math.round((new Date(s.firstHighGlutDate) - new Date(forecast.generatedOn)) / 86400000);
-    headline = inDays <= 0
-      ? `High Glut risk today at ${forecast.hubName}.`
-      : `High Glut expected in ${inDays} day${inDays === 1 ? "" : "s"}, around ${fmtDate(s.firstHighGlutDate)}.`;
-    sub = `Projected volume peaks at ${peak.rolling7dTons.toFixed(0)} t against a ${forecast.baselineCapacityTonsPerWeek.toFixed(0)} t/week capacity — move harvests earlier or route to another hub.`;
+    head = `Too much produce will reach ${name} ${when}.`;
+    sub = `About ${tons} t is expected in 7 days, but the market can take about ${cap.toFixed(0)} t. Prices may drop.`;
+    todo = "Harvest some plots a few days earlier or later, or send part of the load to another trading post.";
   } else if (s.overallStatus === "WARNING") {
-    headline = `Supply is tightening at ${forecast.hubName}.`;
-    sub = `Peak projected volume reaches ${(s.peakCongestionIndex * 100).toFixed(0)}% of capacity around ${fmtDate(s.peakWindowStart)}. Below the glut threshold, but worth watching.`;
+    head = `${name} will be crowded ${when}.`;
+    sub = `About ${tons} t is expected, a little above the ${cap.toFixed(0)} t the market can take.`;
+    todo = "Spread out harvests that fall in the same week.";
+  } else if (peak.congestionIndex >= 0.8) {
+    head = `${name} can handle the harvest, but it is close.`;
+    sub = `The busiest week brings about ${tons} t, near the ${cap.toFixed(0)} t the market can take.`;
+    todo = "Check again in a few days, since new harvests can tip it over.";
   } else {
-    headline = `${forecast.hubName} is clear for the next ${forecast.horizonDays} days.`;
-    sub = `Projected volume stays under capacity across the full forecast window.`;
+    head = `${name} has room for every harvest in the next ${forecast.horizonDays} days.`;
+    sub = `The busiest week brings about ${tons} t, well under the ${cap.toFixed(0)} t the market can take.`;
   }
-  if (s.overdueTons > 0) {
-    sub += ` ${s.overdueTons.toFixed(0)} t of standing mature crop is still unharvested.`;
-  }
-
+  const over = s.overdueTons > 0 ? `<p class="banner-note">${s.overdueTons.toFixed(0)} t of crop is ready but not marked as harvested. Mark those plots once they are picked so this page stays accurate.</p>` : "";
   return `
-    <div class="hero">
-      <div class="hero-figure">
-        <div class="ci-value">${peak.congestionIndex.toFixed(2)}×</div>
-        <div class="ci-label">peak congestion index</div>
-        <span class="status-pill ${statusClass(s.overallStatus)}">${STATUS_LABEL[s.overallStatus]}</span>
-      </div>
-      <div class="hero-detail">
-        <p class="headline">${headline}</p>
-        <p class="sub">${sub}</p>
-        <div class="hero-stats">
-          <div class="stat"><div class="num">${s.activeParcels}</div><div class="lbl">active parcels</div></div>
-          <div class="stat"><div class="num">${forecast.baselineCapacityTonsPerWeek.toFixed(0)} t</div><div class="lbl">weekly capacity</div></div>
-          <div class="stat"><div class="num">${s.highGlutDays}</div><div class="lbl">high-glut day(s) ahead</div></div>
-          <div class="stat"><div class="num">${s.overdueTons.toFixed(0)} t</div><div class="lbl">overdue standing crop</div></div>
-        </div>
-      </div>
-    </div>`;
+    <section class="banner" data-status="${s.overallStatus}">
+      <span class="status-pill ${statusClass(s.overallStatus)}">${STATUS_LABEL[s.overallStatus]}</span>
+      <h2 class="banner-head">${head}</h2>
+      <p class="banner-sub">${sub}</p>
+      ${todo ? `<p class="banner-todo"><strong>What you can do:</strong> ${todo}</p>` : ""}
+      ${over}
+    </section>`;
 }
 
-function stripTemplate(forecast) {
-  const maxCI = Math.max(1.4, ...forecast.daily.map(d => d.congestionIndex));
-  const bars = forecast.daily.map(d => {
-    const heightPct = Math.min(100, (d.congestionIndex / maxCI) * 100);
+function weeksTemplate(forecast) {
+  const cap = forecast.baselineCapacityTonsPerWeek;
+  const max = Math.max(1.5, ...forecast.weeklyBuckets.map(b => b.congestionIndex));
+  const names = ["This week", "Next week"];
+  const rows = forecast.weeklyBuckets.map((b, i) => {
+    const pct = (b.congestionIndex * 100).toFixed(0);
     return `
-      <div class="strip-bar">
-        <div class="ci">${d.congestionIndex.toFixed(2)}</div>
-        <div class="col ${statusClass(d.alertStatus)}" style="height:${Math.max(3, heightPct)}%"></div>
-        <div class="day">${fmtDayLabel(d.date)} ${fmtDate(d.date)}</div>
-      </div>`;
+    <div class="week">
+      <div class="week-label"><strong>${names[i] || b.label}</strong><span>${fmtDate(b.startDate)} to ${fmtDate(b.endDate)}</span></div>
+      <div class="gauge" role="img" aria-label="${b.projectedTons.toFixed(0)} tonnes expected, ${pct}% of what the market can take">
+        <div class="gauge-fill ${statusClass(b.alertStatus)}" style="width:${Math.min(100, (b.congestionIndex / max) * 100)}%"></div>
+        <div class="gauge-cap" style="left:${100 / max}%"></div>
+      </div>
+      <div class="week-num"><strong>${b.projectedTons.toFixed(0)} t</strong><span>${pct}% of the limit</span></div>
+      <span class="status-pill ${statusClass(b.alertStatus)}">${STATUS_LABEL[b.alertStatus]}</span>
+    </div>`;
   }).join("");
   return `
     <section>
+      <div class="section-head"><h2>Expected harvest by week</h2><div class="note">The black line marks what the market can take: ${cap.toFixed(0)} t a week.</div></div>
+      ${rows}
+    </section>`;
+}
+
+function glossaryTemplate() {
+  return `<dl class="glossary">
+    <dt>What the market can take</dt><dd>The amount of produce the trading post can handle in a week before prices tend to fall.</dd>
+    <dt>Okay, Crowded, Too crowded</dt><dd>We add up the harvest expected in the next 7 days and compare it with what the market can take. Over 100% is Crowded. Over 120% is Too crowded, called a High Glut in the project paper.</dd>
+    <dt>Progress</dt><dd>How much of the heat a crop needs to be ready it has already received. It is worked out from daily temperatures (growing degree days).</dd>
+    <dt>Harvest dates</dt><dd>Dates beyond the 14-day weather forecast are estimates based on recent average temperatures, so they can shift.</dd>
+    <dt>Ready to harvest</dt><dd>The crop has matured. If it is not marked as harvested, its volume still counts toward today's total.</dd>
+  </dl>`;
+}
+
+function stripTemplate(forecast) {
+  const PLOT = 120; // pixel height of the tallest bar
+  const maxCI = Math.max(1.4, ...forecast.daily.map(d => d.congestionIndex));
+  const px = ci => Math.round((ci / maxCI) * PLOT);
+  const tip = d => `${fmtDate(d.date)}: ${d.rolling7dTons.toFixed(0)} t over the next 7 days, ${(d.congestionIndex * 100).toFixed(0)}% of capacity (${STATUS_LABEL[d.alertStatus]})`;
+  const over = forecast.summary.overdueTons || 0;
+  const cols = forecast.daily.map((d, i) => {
+    const h = Math.max(3, px(d.congestionIndex));
+    const first = i === 0 && over > 0;
+    const oh = first ? Math.min(h, Math.round((over / forecast.baselineCapacityTonsPerWeek / maxCI) * PLOT)) : 0;
+    const title = first ? `${tip(d)}. Includes ${over.toFixed(0)} t of overdue crop.` : tip(d);
+    return `
+    <div class="strip-bar" title="${title}"><div class="col ${statusClass(d.alertStatus)}${first ? " stacked" : ""}" style="height:${h}px">${first ? `<div class="overdue" style="height:${oh}px"></div>` : ""}</div></div>`;
+  }).join("");
+  const labels = forecast.daily.map(d => `
+    <div title="${tip(d)}"><div class="ci">${d.congestionIndex.toFixed(2)}</div><div class="day">${fmtDayLabel(d.date)}<br>${new Date(d.date + "T00:00:00").getDate()}</div></div>`).join("");
+  const first = forecast.daily[0].date;
+  const last = forecast.daily[forecast.daily.length - 1].date;
+  const aria = `Daily congestion from ${fmtDate(first)} to ${fmtDate(last)}. Hover a bar for details.`;
+  return `
+    <section>
       <div class="section-head">
-        <h2>14-day rolling congestion</h2>
-        <div class="note">each bar = 7-day volume starting that date ÷ hub capacity · dashed line = 1.0×</div>
+        <h2>14-day outlook</h2>
+        <div class="note">${fmtDate(first)} to ${fmtDate(last)}. Each bar compares the 7 days of harvest starting that day with the hub's weekly capacity.</div>
       </div>
-      <div class="strip">${bars}</div>
+      <div class="strip" role="img" aria-label="${aria}">
+        <div class="strip-plot">${cols}
+          <div class="guide" style="bottom:${px(1)}px"><span>Market limit</span></div>
+          <div class="guide glut" style="bottom:${px(1.2)}px"><span>Too crowded</span></div>
+        </div>
+        <div class="strip-labels">${labels}</div>
+      </div>
       <div class="strip-legend">
-        <span><i class="swatch" style="background:#8ba38d"></i> Normal</span>
-        <span><i class="swatch" style="background:var(--amber)"></i> Warning (&gt;1.0×)</span>
-        <span><i class="swatch" style="background:var(--rust)"></i> High Glut (&gt;1.2×)</span>
+        <span><i class="swatch" style="background:#8ba38d"></i> Okay</span>
+        <span><i class="swatch" style="background:var(--amber)"></i> Crowded (over the limit)</span>
+        <span><i class="swatch" style="background:var(--rust)"></i> Too crowded (over 120%)</span>
+        <span><i class="swatch hatched"></i> Overdue crop still standing (counted in today)</span>
       </div>
     </section>`;
 }
@@ -609,18 +679,90 @@ function parcelFormTemplate() {
     </div>`;
 }
 
-function ledgerTemplate(parcels) {
-  if (parcels.length === 0) {
-    return `<div class="empty">No parcels registered yet. Use the form above to add the first one.</div>`;
-  }
-  const rows = parcels.map(p => {
+let map = null, pickMarker = null;
+const BUCKETS = [
+  { key: "now", label: "Ready now or overdue", color: "#9c4530" },
+  { key: "week", label: "Ready within 7 days", color: "#c98a2e" },
+  { key: "two", label: "Ready in 8 to 14 days", color: "#5c7a5f" },
+  { key: "later", label: "Later than 14 days", color: "#9aa39b" },
+];
+function bucketOf(p) {
+  const d = p.daysToHarvest;
+  if (p.status === "mature" || (d != null && d <= 0)) return BUCKETS[0];
+  if (d != null && d <= 7) return BUCKETS[1];
+  if (d != null && d <= 14) return BUCKETS[2];
+  return BUCKETS[3];
+}
+function mapTemplate() {
+  return `
+    <section>
+      <div class="section-head"><h2>Where the harvest is</h2><div class="note">Circle size shows expected tonnage. Click an empty spot to start adding a parcel there.</div></div>
+      <div id="map" class="map"></div>
+      <div class="map-legend" id="map-legend"></div>
+      <div class="note" id="map-msg"></div>
+    </section>`;
+}
+function renderMap() {
+  const el = document.getElementById("map");
+  if (!el) return;
+  if (map) { map.remove(); map = null; pickMarker = null; }
+  if (typeof L === "undefined") { el.textContent = "The map could not load. Check your connection and press Refresh."; return; }
+  map = L.map(el, { scrollWheelZoom: false }).setView([16.58, 120.70], 12);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(map);
+  const active = parcelData.filter(p => p.status !== "harvested");
+  const group = L.featureGroup().addTo(map);
+  const tally = BUCKETS.map(b => ({ ...b, n: 0, t: 0 }));
+  active.forEach(p => {
+    const b = bucketOf(p), row = tally.find(x => x.key === b.key);
+    row.n += 1; row.t += p.expectedTonnage;
+    const due = dueLabel(p);
+    const popup = `<strong>${esc(p.name)}</strong><br>${esc(p.owner)}<br>${p.areaHectares.toFixed(2)} ha, about ${p.expectedTonnage.toFixed(1)} t<br>Harvest ${p.estimatedHarvestDate ? fmtDate(p.estimatedHarvestDate) : "date unknown"}${due ? " (" + due + ")" : ""}`;
+    try {
+      const layer = p.geometryGeojson
+        ? L.geoJSON(p.geometryGeojson, { style: { color: b.color, weight: 2, fillOpacity: 0.35 }, bubblingMouseEvents: false })
+        : L.circleMarker([p.latitude, p.longitude], { radius: 6 + Math.sqrt(p.expectedTonnage), color: b.color, fillColor: b.color, fillOpacity: 0.55, weight: 2, bubblingMouseEvents: false });
+      layer.bindPopup(popup).addTo(group);
+    } catch (_) { /* skip a parcel whose shape cannot be drawn */ }
+  });
+  if (active.length) map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 15 });
+  document.getElementById("map-legend").innerHTML = tally.map(b =>
+    `<span><i class="swatch" style="background:${b.color}"></i> ${b.label}: ${b.n} plot${b.n === 1 ? "" : "s"}, ${b.t.toFixed(0)} t</span>`).join("");
+  map.on("click", e => {
+    const lat = e.latlng.lat.toFixed(5), lon = e.latlng.lng.toFixed(5);
+    if (pickMarker) pickMarker.remove();
+    pickMarker = L.circleMarker(e.latlng, { radius: 9, color: "#1b2420", weight: 2, dashArray: "3 3", fillOpacity: 0 }).addTo(map);
+    document.getElementById("p-lat").value = lat;
+    document.getElementById("p-lon").value = lon;
+    document.getElementById("add-parcel").open = true;
+    document.getElementById("map-msg").textContent = `Location ${lat}, ${lon} was copied into the Add a parcel form below.`;
+  });
+}
+
+let parcelData = [];
+let showHarvested = false;
+const REFRESH_KEY = "agrocast.refreshedAt";
+const STALE_MS = 6 * 3600 * 1000;
+function getStamp() { try { return Number(localStorage.getItem(REFRESH_KEY)) || 0; } catch (_) { return 0; } }
+function setStamp(t) { try { localStorage.setItem(REFRESH_KEY, String(t)); } catch (_) {} }
+
+function dueLabel(p) {
+  if (p.status === "harvested" || p.daysToHarvest == null) return "";
+  const d = p.daysToHarvest;
+  if (d < 0) return `${-d} day${d === -1 ? "" : "s"} overdue`;
+  if (d === 0) return "due today";
+  return `in ${d} day${d === 1 ? "" : "s"}`;
+}
+function ledgerTemplate(list, total) {
+  if (total === 0) return `<div class="empty">No parcels yet. Register the first one with the form above.</div>`;
+  if (list.length === 0) return `<div class="empty">No active parcels. Every registered parcel has been harvested.</div>`;
+  const rows = list.map(p => {
     const fillClass = p.status === "mature" ? "mature" : "";
     const harvestDate = p.estimatedHarvestDate ? fmtDate(p.estimatedHarvestDate) : "—";
-    const basisNote = p.harvestBasis === "climatology" ? " (est.)" : "";
-    const canHarvest = p.status !== "harvested";
+    const note = [dueLabel(p), p.harvestBasis === "climatology" ? "estimate" : ""].filter(Boolean).join(", ");
+    const tip = p.harvestBasis === "climatology" ? "Beyond the 14-day weather forecast, this date uses typical recent temperatures." : "";
     return `
-      <tr data-id="${p.id}">
-        <td><div class="parcel-name">${p.name}</div><div class="parcel-owner">${p.owner}</div></td>
+      <tr>
+        <td><div class="parcel-name">${esc(p.name)}</div><div class="parcel-owner">${esc(p.owner)}</div></td>
         <td>${p.areaHectares.toFixed(2)} ha</td>
         <td>
           <div class="progress-cell">
@@ -628,68 +770,84 @@ function ledgerTemplate(parcels) {
             <span class="progress-pct">${p.progressPct.toFixed(0)}%</span>
           </div>
         </td>
-        <td>${harvestDate}${basisNote}</td>
+        <td title="${tip}">${harvestDate}<div class="parcel-owner">${note}</div></td>
         <td class="num">${p.expectedTonnage.toFixed(1)} t</td>
-        <td><span class="badge ${p.status}">${p.status}</span></td>
-        <td>${canHarvest ? `<button class="row-action" data-action="harvest" data-id="${p.id}">Mark harvested</button>` : ""}</td>
+        <td><span class="badge ${p.status}">${STATUS_WORD[p.status] || p.status}</span></td>
+        <td>${p.status !== "harvested" ? `<button class="row-action" data-id="${p.id}" data-name="${esc(p.name)}">Mark harvested</button>` : ""}</td>
       </tr>`;
   }).join("");
   return `
     <table class="ledger">
-      <thead><tr>
-        <th>Plot</th><th>Area</th><th>Growth (GDD)</th><th>Est. harvest</th><th>Expected</th><th>Status</th><th></th>
-      </tr></thead>
+      <thead><tr><th>Plot</th><th>Area</th><th>Progress</th><th>Harvest date</th><th>Expected</th><th>Status</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
 }
-
-async function loadAll() {
+function renderLedger() {
+  const byDate = (a, b) => (a.estimatedHarvestDate || "9999").localeCompare(b.estimatedHarvestDate || "9999");
+  const active = parcelData.filter(p => p.status !== "harvested").sort(byDate);
+  const done = parcelData.filter(p => p.status === "harvested").sort((a, b) => byDate(b, a));
+  const list = showHarvested ? active.concat(done) : active;
+  document.getElementById("ledger-count").textContent = `${parcelData.length} parcels: ${active.length} active, ${done.length} harvested`;
+  const toggle = document.getElementById("toggle-harvested");
+  toggle.hidden = done.length === 0;
+  toggle.textContent = showHarvested ? "Hide harvested" : `Show harvested (${done.length})`;
+  const wrap = document.getElementById("ledger-wrap");
+  wrap.innerHTML = ledgerTemplate(list, parcelData.length);
+  wrap.querySelectorAll(".row-action").forEach(btn => {
+    btn.addEventListener("click", () => onMarkHarvested(btn.dataset.id, btn.dataset.name));
+  });
+}
+async function loadAll(force = false) {
+  const refresh = force === true || Date.now() - getStamp() > STALE_MS;
   refreshBtn.disabled = true;
   refreshBtn.textContent = "Refreshing…";
+  const sk = app.querySelector(".skeleton");
+  if (sk) sk.textContent = refresh ? "Updating from live weather. This can take up to a minute." : "Loading forecast…";
   try {
     const hub = await loadHubs();
     if (!hub) { renderEmptyNoHub(); return; }
-
-    const [forecast, parcels] = await Promise.all([
-      fetchJSON(`/api/congestion-forecast?hubName=${encodeURIComponent(hub)}&refresh=true`),
-      fetchJSON(`/api/parcels?refresh=true`),
-    ]);
-
+    // One after the other: when refreshing, both endpoints write the same weather rows, and running them together can collide.
+    const parcels = await fetchJSON(`/api/parcels${refresh ? "?refresh=true" : ""}`);
+    const forecast = await fetchJSON(`/api/congestion-forecast?hubName=${encodeURIComponent(hub)}`);
+    if (refresh) setStamp(Date.now());
+    parcelData = parcels;
     todayLabel.textContent = new Date(forecast.generatedOn + "T00:00:00").toLocaleDateString(undefined, {
       weekday: "short", month: "short", day: "numeric",
     });
-
+    const st = getStamp();
+    updatedLabel.textContent = st ? "Weather updated " + new Date(st).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "";
     app.innerHTML = `
-      ${heroTemplate(forecast)}
-      ${stripTemplate(forecast)}
-      <section class="cols">
-        ${bucketsTemplate(forecast)}
-        ${parcelFormTemplate()}
-      </section>
+      ${bannerTemplate(forecast)}
+      ${weeksTemplate(forecast)}
+      ${mapTemplate()}
       <section>
         <div class="section-head">
-          <h2>Parcel ledger</h2>
-          <div class="note">${parcels.length} parcel${parcels.length === 1 ? "" : "s"}</div>
+          <h2>Your parcels</h2>
+          <div class="ledger-tools">
+            <span class="note" id="ledger-count"></span>
+            <button class="btn secondary small" id="toggle-harvested" type="button"></button>
+          </div>
         </div>
-        ${ledgerTemplate(parcels)}
-      </section>`;
-
+        <div class="table-scroll" id="ledger-wrap"></div>
+      </section>
+      <details class="more"><summary>See day-by-day detail</summary>${stripTemplate(forecast)}</details>
+      <details class="more" id="add-parcel"><summary>Add a parcel</summary>${parcelFormTemplate()}</details>
+      <details class="more"><summary>How to read this page</summary>${glossaryTemplate()}</details>`;
     document.getElementById("parcel-form").addEventListener("submit", onParcelSubmit);
-    document.querySelectorAll('[data-action="harvest"]').forEach(btn => {
-      btn.addEventListener("click", () => onMarkHarvested(btn.dataset.id));
-    });
+    document.getElementById("toggle-harvested").addEventListener("click", () => { showHarvested = !showHarvested; renderLedger(); });
+    renderLedger();
+    renderMap();
   } catch (err) {
     if (err.status === 404) { renderEmptyNoHub(); }
     else {
-      app.innerHTML = `<div class="empty"><div class="headline">Couldn't reach the AgroCast API</div>
-        <p>${err.message}. Confirm <code>mvn spring-boot:run</code> is running, then press Refresh.</p></div>`;
+      app.innerHTML = `<div class="empty"><div class="headline">Couldn't load the forecast</div>
+        <p>${esc(err.message)}. If the site has been idle, the server may still be waking up. Wait a few seconds, then press Refresh.</p></div>`;
     }
   } finally {
     refreshBtn.disabled = false;
     refreshBtn.textContent = "Refresh";
   }
 }
-
 async function onParcelSubmit(e) {
   e.preventDefault();
   const msg = document.getElementById("p-msg");
@@ -717,7 +875,8 @@ async function onParcelSubmit(e) {
   }
 }
 
-async function onMarkHarvested(id) {
+async function onMarkHarvested(id, name) {
+  if (!confirm(`Mark "${name}" as harvested? It will leave the forecast, and this cannot be undone here.`)) return;
   try {
     await fetchJSON(`/api/parcels/${id}/harvest`, { method: "POST" });
     await loadAll();
@@ -727,7 +886,7 @@ async function onMarkHarvested(id) {
 }
 
 hubSelect.addEventListener("change", () => { currentHub = hubSelect.value; loadAll(); });
-refreshBtn.addEventListener("click", loadAll);
+refreshBtn.addEventListener("click", () => loadAll(true));
 
 loadAll();
 </script>
