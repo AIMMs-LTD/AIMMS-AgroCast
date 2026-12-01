@@ -5,12 +5,12 @@ each parcel's harvest date from **Growing Degree Days** (real weather + forecast
 rolling 7-day **Supply Congestion Index** against a trading hub's capacity.
 
 ```
-GDD_day = max((Tmax + Tmin)/2 - 4.4, 0)        harvest = first day cumulative GDD >= 1200   (cabbage)
-CI_w    = sum(area_ha * 18 t/ha for parcels harvesting in window w) / weekly_hub_capacity
+GDD_day = max((Tmax + Tmin)/2 - T_base, 0)     harvest = first day cumulative GDD >= target_GDD
+CI_w    = sum(area_ha * yield_t_per_ha for parcels harvesting in window w) / weekly_hub_capacity
 CI > 1.20  -> HIGH_GLUT   |   1.00 < CI <= 1.20 -> WARNING   |   else NORMAL
 ```
 
-**Status:** builds cleanly with Maven, all 7 tests pass, and the app is containerised
+**Status:** builds cleanly with Maven, all tests pass, and the app is containerised
 (`Dockerfile`) and prepared for deployment on Render.
 
 ## Tech stack
@@ -43,7 +43,7 @@ agrocast-java/
     ├── main/java/com/agrocast/
     │   ├── AgrocastApplication.java  # entrypoint + optional seed-data CommandLineRunner
     │   ├── config/
-    │   │   ├── CropProfile.java      # crop constants (T_base, target GDD, yield)
+    │   │   ├── CropProfile.java      # crop profiles (cabbage, wombok, potato, carrot, others) & defaults
     │   │   └── AppProperties.java    # tunable settings bound from application.properties
     │   ├── model/                    # JPA entities: Parcel, DailyWeatherLog, TradingHubCapacity, AlertStatus
     │   ├── repository/               # Spring Data JPA repositories
@@ -152,14 +152,17 @@ All tunables live in `AppProperties` (`agrocast.*` keys) and can be set in
 | `agrocast.climatology-window-days` | `30` | Trailing days averaged to extrapolate beyond the forecast |
 | `agrocast.timezone` | `Asia/Manila` | Timezone sent to Open-Meteo |
 
-Crop parameters (base temperature, target GDD, yield) are in `CropProfile.java`. Only
-**cabbage** is currently defined.
+Crop parameters (base temperature, target GDD, yield) live in `CropProfile.java`. Built-in profiles
+include **cabbage** (`4.4°C`, `1200` GDD, `18.0 t/ha`), **wombok** (`4.4°C`, `1100` GDD, `22.0 t/ha`),
+**potato** (`7.0°C`, `1450` GDD, `16.0 t/ha`), and **carrot** (`5.0°C`, `1300` GDD, `15.0 t/ha`), plus
+an **`others`** option that accepts optional `customCropName`, `baseTempC`, `targetGdd`, and
+`yieldTPerHa` values (falling back to highland defaults when omitted or blank).
 
 ## Endpoints
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/parcels` | Register a plot (lat/lon **or** GeoJSON polygon); harvest date auto-computed |
-| GET | `/api/parcels?status=&refresh=true` | List parcels with `progressPct` (of 1200 GDD), `daysToHarvest`, `expectedTonnage`; optional status filter |
+| POST | `/api/parcels` | Register a plot (lat/lon **or** GeoJSON polygon) for a built-in crop or `others`; harvest date auto-computed |
+| GET | `/api/parcels?status=&refresh=true` | List parcels with `cropType`, `cropLabel`, `progressPct`, `daysToHarvest`, `expectedTonnage`; optional status filter |
 | POST | `/api/parcels/{id}/harvest` | Mark harvested (removes it from projected supply) |
 | GET | `/api/hubs` | List trading hubs |
 | POST | `/api/hubs` | Create a trading hub (`hubName`, `weeklyAbsorptionLimitTons`) |
@@ -170,24 +173,27 @@ Crop parameters (base temperature, target GDD, yield) are in `CropProfile.java`.
 curl -X POST localhost:8080/api/hubs -H 'Content-Type: application/json' -d '{
   "hubName":"La Trinidad BAPTC","weeklyAbsorptionLimitTons":300}'
 curl -X POST localhost:8080/api/parcels -H 'Content-Type: application/json' -d '{
-  "name":"Kuya Ben plot","owner":"Ben Molintas","areaHectares":1.5,
+  "name":"Kuya Ben plot","owner":"Ben Molintas","cropType":"wombok","areaHectares":1.5,
   "plantingDate":"2026-07-01","latitude":16.58,"longitude":120.70}'
 curl localhost:8080/api/congestion-forecast
 ```
 
-Field names are **camelCase** (`areaHectares`, `plantingDate`).
+For custom crops, pass `"cropType": "others"` with a required `"customCropName"` and optional
+`"baseTempC"`, `"targetGdd"`, and `"yieldTPerHa"` fields. Field names are **camelCase**
+(`areaHectares`, `plantingDate`, `cropType`).
 
 **Errors** always have the shape `{"detail": "..."}`:
 | Status | When |
 |---|---|
 | 404 | Parcel or hub not found (including forecasting before any hub exists) |
 | 409 | Creating a hub whose name already exists |
-| 422 | Validation failure, unsupported crop, or missing location (no lat/lon and no polygon) |
+| 422 | Validation failure, unsupported crop, missing custom crop name for `others`, or missing location (no lat/lon and no polygon) |
 
 ## Dashboard
 The dashboard is `src/main/resources/static/index.html`, served by Spring Boot's default
 static-resource handler — same app, same port, no CORS setup. It talks to the API using
-same-origin relative URLs. It provides:
+same-origin relative URLs. It uses a two-column dispatch layout with high-contrast status and
+chart styling and provides:
 * A hub selector, a hub-creation form, and a **Refresh** button
 * A status banner with the headline Congestion Index and alert state
 * Expected harvest by week against the hub's capacity line
@@ -195,7 +201,8 @@ same-origin relative URLs. It provides:
 * A **Leaflet map** of parcels (circle size = expected tonnage); click an empty spot to prefill
   the registration form's coordinates
 * A parcel ledger with a *Mark harvested* action and a show/hide-harvested toggle
-* A parcel-registration form
+* A parcel-registration form supporting built-in crops (`cabbage`, `wombok`, `potato`, `carrot`)
+  and `others` with optional custom agronomy parameters
 
 A `DEMO_MODE` constant at the top of the page's script shows a "Demo dataset" tag; set it to
 `false` once real parcel data is loaded.
@@ -252,8 +259,9 @@ mvn clean install     # downloads dependencies, compiles, runs tests
 
 ## Assumptions & limitations
 * **All parcels supply the selected hub** — no parcel→hub assignment yet.
-* **Only cabbage** has a crop profile; adding crops means editing `CropProfile.PROFILES`.
-* **Harvest is a single day** (when GDD hits 1200), not a spread.
+* **Built-in vs. custom crops** — built-in profiles cover `cabbage`, `wombok`, `potato`, and
+  `carrot`, with `others` supported via custom or default agronomy parameters.
+* **Harvest is a single day** (when GDD hits the crop's target GDD), not a spread.
 * **Overdue mature parcels fold into "today"** and are reported as `overdueTons`.
 * Open-Meteo is gridded (~10 km); validate against a local station or PAGASA data for real use.
 * `synthetic` weather mode is for development/tests only, never for real advisories.
