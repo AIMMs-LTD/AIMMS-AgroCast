@@ -1,7 +1,6 @@
 package com.agrocast.service;
 
 import com.agrocast.config.AppProperties;
-import com.agrocast.config.CropProfile;
 import com.agrocast.dto.*;
 import com.agrocast.model.AlertStatus;
 import com.agrocast.model.Parcel;
@@ -10,21 +9,6 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.*;
 
-/**
- * Supply Congestion Index (CI) service.
- *
- * For any 7-day rolling window w:
- *     Projected_Volume_w = sum(area_ha * yield_t_per_ha) for parcels harvesting in w
- *     CI_w = Projected_Volume_w / weekly_hub_capacity
- *     CI > 1.20 -> HIGH_GLUT   1.00 < CI <= 1.20 -> WARNING   else NORMAL
- *
- * One window is evaluated for every day D in the horizon: [D, D+6] (a "sliding" view, so a
- * cluster never gets hidden by falling across two calendar-week buckets). Two non-overlapping
- * weekly buckets are also returned for simpler dashboards. Mature-but-unharvested parcels
- * (harvest date already passed) are folded into day 0 as "overdue" standing crop.
- *
- * Pure (no DB / network) so it is trivial to unit test.
- */
 @Service
 public class CongestionService {
 
@@ -37,7 +21,7 @@ public class CongestionService {
     }
 
     public double parcelTonnage(Parcel p) {
-        return p.getAreaHectares() * CropProfile.get(p.getCropType()).yieldTPerHa();
+        return p.getAreaHectares() * GddEngine.parcelProfile(p).yieldTPerHa();
     }
 
     public AlertStatus classify(double ci) {
@@ -83,7 +67,6 @@ public class CongestionService {
             active++;
         }
 
-        // ---- sliding 7-day window starting at each day of the horizon ----
         List<DailyForecastPoint> daily = new ArrayList<>();
         for (int offset = 0; offset < horizonDays; offset++) {
             LocalDate d = today.plusDays(offset);
@@ -94,7 +77,6 @@ public class CongestionService {
                     round2(tot[0]), (int) tot[1], weeklyCapacityTons, round3(ci), classify(ci)));
         }
 
-        // ---- non-overlapping weekly buckets ----
         List<WeeklyBucket> buckets = new ArrayList<>();
         int numBuckets = (horizonDays + WINDOW_DAYS - 1) / WINDOW_DAYS;
         for (int w = 0; w < numBuckets; w++) {
@@ -107,7 +89,6 @@ public class CongestionService {
                     round2(tot[0]), weeklyCapacityTons, round3(ci), (int) tot[1], classify(ci)));
         }
 
-        // ---- summary ----
         DailyForecastPoint peak = daily.stream()
                 .max(Comparator.comparingDouble(DailyForecastPoint::congestionIndex))
                 .orElse(null);
@@ -129,7 +110,6 @@ public class CongestionService {
                 summary, buckets, daily);
     }
 
-    /** returns {totalTons, parcelCount} for the window [start, start+days) */
     private double[] windowTotals(Map<LocalDate, Double> tonsByDay, Map<LocalDate, Integer> countByDay, LocalDate start, int days) {
         double tons = 0;
         int count = 0;

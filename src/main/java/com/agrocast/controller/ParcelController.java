@@ -1,5 +1,6 @@
 package com.agrocast.controller;
 
+import com.agrocast.config.CropProfile;
 import com.agrocast.dto.GrowthProjection;
 import com.agrocast.dto.ParcelCreateRequest;
 import com.agrocast.dto.ParcelResponse;
@@ -40,7 +41,13 @@ public class ParcelController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ParcelResponse registerParcel(@Valid @RequestBody ParcelCreateRequest req) {
-        com.agrocast.config.CropProfile.get(req.getCropType()); // 422s via IllegalArgumentException if unsupported
+        CropProfile resolved = CropProfile.resolve(
+                req.getCropType(),
+                req.getCustomCropName(),
+                req.getBaseTempC(),
+                req.getTargetGdd(),
+                req.getYieldTPerHa()
+        );
 
         double lat, lon;
         if (req.getLatitude() != null && req.getLongitude() != null) {
@@ -57,7 +64,11 @@ public class ParcelController {
         Parcel parcel = new Parcel();
         parcel.setName(req.getName());
         parcel.setOwner(req.getOwner());
-        parcel.setCropType(req.getCropType().toLowerCase());
+        parcel.setCropType(resolved.key());
+        parcel.setCropLabel(resolved.displayName());
+        parcel.setBaseTempC(resolved.tBaseC());
+        parcel.setTargetGdd(resolved.targetGdd());
+        parcel.setYieldTPerHa(resolved.yieldTPerHa());
         parcel.setAreaHectares(req.getAreaHectares());
         parcel.setPlantingDate(req.getPlantingDate());
         parcel.setLatitude(lat);
@@ -101,12 +112,11 @@ public class ParcelController {
         parcel.setStatus("harvested");
         GrowthProjection proj = gddEngine.estimateGrowth(
                 weatherService, parcel.getPlantingDate(), parcel.getLatitude(), parcel.getLongitude(),
-                parcel.getCropType(), LocalDate.now());
+                GddEngine.parcelProfile(parcel), LocalDate.now());
         parcelRepo.save(parcel);
         return toResponse(parcel, proj);
     }
 
-    // ---------------------------------------------------------------- helpers
     @SuppressWarnings("unchecked")
     private double[] centroidOf(Map<String, Object> geojson) {
         if (!"Polygon".equals(geojson.get("type"))) {
@@ -144,8 +154,11 @@ public class ParcelController {
     }
 
     private ParcelResponse toResponse(Parcel p, GrowthProjection proj) {
+        String label = (p.getCropLabel() != null && !p.getCropLabel().isBlank())
+                ? p.getCropLabel()
+                : CropProfile.get(p.getCropType()).displayName();
         return new ParcelResponse(
-                p.getId(), p.getName(), p.getOwner(), p.getCropType(), p.getAreaHectares(),
+                p.getId(), p.getName(), p.getOwner(), p.getCropType(), label, p.getAreaHectares(),
                 p.getPlantingDate(), p.getLatitude(), p.getLongitude(), fromJson(p.getGeometryGeojson()),
                 p.getEstimatedHarvestDate(), p.getHarvestBasis(), p.getStatus(),
                 proj.accumulatedGdd(), proj.targetGdd(), proj.progressPct(), proj.daysToHarvest(),

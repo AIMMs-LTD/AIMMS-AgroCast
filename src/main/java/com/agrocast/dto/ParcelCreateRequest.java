@@ -6,11 +6,6 @@ import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 import java.util.Map;
 
-/**
- * Registration payload. Either (latitude + longitude) or geometryGeojson (a GeoJSON Polygon,
- * whose vertex-mean centroid is then used) must be supplied -- checked in ParcelController
- * since Bean Validation alone can't express "one of these two groups is required" cleanly.
- */
 public class ParcelCreateRequest {
 
     @NotBlank
@@ -21,8 +16,19 @@ public class ParcelCreateRequest {
 
     private String cropType = "cabbage";
 
+    private String customCropName;
+
+    @DecimalMin("-20") @DecimalMax("40")
+    private Double baseTempC;
+
     @Positive
-    @DecimalMax("1000") // @Max/@Min only support integer types in Bean Validation; DecimalMax covers double
+    private Double targetGdd;
+
+    @Positive
+    private Double yieldTPerHa;
+
+    @Positive
+    @DecimalMax("1000")
     private double areaHectares;
 
     @NotNull
@@ -45,6 +51,18 @@ public class ParcelCreateRequest {
 
     public String getCropType() { return cropType; }
     public void setCropType(String cropType) { this.cropType = cropType; }
+
+    public String getCustomCropName() { return customCropName; }
+    public void setCustomCropName(String customCropName) { this.customCropName = customCropName; }
+
+    public Double getBaseTempC() { return baseTempC; }
+    public void setBaseTempC(Double baseTempC) { this.baseTempC = baseTempC; }
+
+    public Double getTargetGdd() { return targetGdd; }
+    public void setTargetGdd(Double targetGdd) { this.targetGdd = targetGdd; }
+
+    public Double getYieldTPerHa() { return yieldTPerHa; }
+    public void setYieldTPerHa(Double yieldTPerHa) { this.yieldTPerHa = yieldTPerHa; }
 
     public double getAreaHectares() { return areaHectares; }
     public void setAreaHectares(double areaHectares) { this.areaHectares = areaHectares; }

@@ -16,7 +16,7 @@
 
   <style>
     :root {
-      /* User-inspired Palette + High-Contrast Ink Extensions */
+      /* Inspired Palette + High-Contrast Ink Extensions */
       --burnt-orange: #F46F36;
       --burnt-orange-soft: #FDECE4;
       --burnt-orange-border: #F8B699;
@@ -44,7 +44,6 @@
       --radius-md: 10px;
       --radius-sm: 6px;
       --shadow-card: 0 2px 10px rgba(15, 41, 58, 0.05), 0 1px 2px rgba(15, 41, 58, 0.04);
-      --shadow-elevated: 0 8px 24px rgba(15, 41, 58, 0.08);
     }
 
     * {
@@ -754,6 +753,27 @@
       color: var(--ink-secondary);
     }
 
+    .form-help {
+      font-size: 0.71rem;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    .custom-crop-box {
+      grid-column: 1 / -1;
+      background: var(--surface-subtle);
+      border: 1px solid var(--blue-me-away);
+      border-radius: var(--radius-md);
+      padding: 0.75rem;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.6rem;
+    }
+
+    .custom-crop-box .span-all {
+      grid-column: 1 / -1;
+    }
+
     .form-control {
       width: 100%;
       padding: 0.52rem 0.7rem;
@@ -872,6 +892,9 @@
         text-align: left;
       }
       .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .custom-crop-box {
         grid-template-columns: 1fr;
       }
     }
@@ -1079,8 +1102,45 @@
               <div class="form-group">
                 <label for="parcelCrop">Crop Profile</label>
                 <select class="form-control" id="parcelCrop" name="crop">
-                  <option value="cabbage">Cabbage (1,200 GDD)</option>
+                  <option value="cabbage" selected>Cabbage (1,200 GDD · 18 t/ha)</option>
+                  <option value="wombok">Wombok (1,100 GDD · 22 t/ha)</option>
+                  <option value="potato">Potato (1,450 GDD · 16 t/ha)</option>
+                  <option value="carrot">Carrot (1,300 GDD · 15 t/ha)</option>
+                  <option value="others">Others (Custom / Optional GDD)</option>
                 </select>
+              </div>
+
+              <div class="form-group full">
+                <div class="form-help" id="cropMetaHint">
+                  Baseline: T<sub>base</sub> = 4.4°C · Target = 1,200 GDD · Yield = 18.0 t/ha
+                </div>
+              </div>
+
+              <!-- Optional Custom Crop Block (shown when "Others" is selected) -->
+              <div class="custom-crop-box hidden" id="customCropFields">
+                <div class="form-group span-all">
+                  <label for="customCropName">Crop Name (Required for Others)</label>
+                  <input class="form-control" id="customCropName" name="customCropName" placeholder="e.g., Sayote, Snap Beans, Garden Pea" />
+                </div>
+
+                <div class="span-all form-help">
+                  Optional agronomy values—leave blank if unavailable to use highland defaults (5.0°C base, 1,200 GDD, 15.0 t/ha).
+                </div>
+
+                <div class="form-group">
+                  <label for="baseTempC">T<sub>base</sub> (°C)</label>
+                  <input class="form-control mono" id="baseTempC" name="baseTempC" type="number" step="0.1" placeholder="5.0" />
+                </div>
+
+                <div class="form-group">
+                  <label for="targetGdd">Target GDD</label>
+                  <input class="form-control mono" id="targetGdd" name="targetGdd" type="number" step="10" min="1" placeholder="1200" />
+                </div>
+
+                <div class="form-group">
+                  <label for="yieldTonsPerHectare">Yield (t/ha)</label>
+                  <input class="form-control mono" id="yieldTonsPerHectare" name="yieldTonsPerHectare" type="number" step="0.5" min="0.1" placeholder="15.0" />
+                </div>
               </div>
 
               <div class="form-group">
@@ -1179,6 +1239,14 @@
   <script>
     const DEMO_MODE = true;
 
+    const CROP_META = {
+      cabbage: { label: 'Cabbage', baseTempC: 4.4, targetGdd: 1200, yieldTonsPerHectare: 18.0 },
+      wombok:  { label: 'Wombok',  baseTempC: 4.4, targetGdd: 1100, yieldTonsPerHectare: 22.0 },
+      potato:  { label: 'Potato',  baseTempC: 7.0, targetGdd: 1450, yieldTonsPerHectare: 16.0 },
+      carrot:  { label: 'Carrot',  baseTempC: 5.0, targetGdd: 1300, yieldTonsPerHectare: 15.0 },
+      others:  { label: 'Others',  baseTempC: 5.0, targetGdd: 1200, yieldTonsPerHectare: 15.0 }
+    };
+
     const state = {
       hubs: [],
       selectedHub: '',
@@ -1207,6 +1275,28 @@
     function clearFeedback(el) {
       el.textContent = '';
       el.className = 'feedback-msg';
+    }
+
+    function updateCropFormUI() {
+      const selected = $('parcelCrop').value;
+      const isOthers = selected === 'others';
+      $('customCropFields').classList.toggle('hidden', !isOthers);
+      $('customCropName').required = isOthers;
+
+      if (isOthers) {
+        const base = parseFloat($('baseTempC').value);
+        const gdd = parseFloat($('targetGdd').value);
+        const yld = parseFloat($('yieldTonsPerHectare').value);
+        const effBase = Number.isFinite(base) ? base : CROP_META.others.baseTempC;
+        const effGdd = Number.isFinite(gdd) ? gdd : CROP_META.others.targetGdd;
+        const effYield = Number.isFinite(yld) ? yld : CROP_META.others.yieldTonsPerHectare;
+        $('cropMetaHint').textContent =
+          `Custom profile: T_base = ${effBase.toFixed(1)}°C · Target = ${formatNum(effGdd, 0)} GDD · Yield = ${effYield.toFixed(1)} t/ha`;
+      } else {
+        const meta = CROP_META[selected] || CROP_META.cabbage;
+        $('cropMetaHint').textContent =
+          `Baseline: T_base = ${meta.baseTempC.toFixed(1)}°C · Target = ${formatNum(meta.targetGdd, 0)} GDD · Yield = ${meta.yieldTonsPerHectare.toFixed(1)} t/ha`;
+      }
     }
 
     async function apiFetch(url, options = {}) {
@@ -1377,7 +1467,6 @@
       const overdue = summary.overdueTons ?? 0;
       $('kpiOverdueTons').textContent = `${formatNum(overdue, 1)} t`;
 
-      // Weekly Buckets Chart & Table
       const buckets = Array.isArray(f.weeklyBuckets) ? f.weeklyBuckets : [];
       const barsEl = $('weeklyBars');
       const tbody = $('weeklyTableBody');
@@ -1427,7 +1516,6 @@
         tbody.appendChild(tr);
       });
 
-      // 14-Day Daily Sliding Window Strip
       const daily = Array.isArray(f.dailyForecast) ? f.dailyForecast : (Array.isArray(f.dailyPoints) ? f.dailyPoints : []);
       const strip = $('outlookStrip');
       strip.innerHTML = '';
@@ -1446,6 +1534,13 @@
         `;
         strip.appendChild(cell);
       });
+    }
+
+    function displayCropText(p) {
+      if (p.cropLabel) return p.cropLabel;
+      if (p.customCropName) return p.customCropName;
+      const key = (p.crop || 'cabbage').toLowerCase();
+      return CROP_META[key]?.label || p.crop || 'Cabbage';
     }
 
     function renderParcels() {
@@ -1484,6 +1579,7 @@
         const daysLabel = isHarvested
           ? 'Harvested'
           : (days !== null && days !== undefined ? (days <= 0 ? 'Mature / Due' : `in ${days}d`) : '');
+        const cropName = displayCropText(p);
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -1492,7 +1588,7 @@
             <div style="font-size:0.75rem; color:var(--ink-muted);">${p.owner || '—'}</div>
           </td>
           <td>
-            <div style="font-weight:600; text-transform:capitalize;">${p.crop || 'cabbage'}</div>
+            <div style="font-weight:600;">${cropName}</div>
             <div class="mono" style="font-size:0.75rem; color:var(--ink-secondary);">${formatNum(p.areaHectares, 2)} ha</div>
           </td>
           <td class="mono" style="font-size:0.78rem;">${p.plantingDate || '—'}</td>
@@ -1553,6 +1649,7 @@
         const color = (p.status === 'HARVESTED')
           ? '#668192'
           : (isDue ? '#F46F36' : '#2B95D8');
+        const cropName = displayCropText(p);
 
         const circle = L.circleMarker([p.latitude, p.longitude], {
           radius,
@@ -1567,7 +1664,7 @@
             <strong style="color:#0F293A;">${p.name}</strong><br/>
             <span style="font-size:12px; color:#3E5A6C;">Grower: ${p.owner}</span><br/>
             <hr style="border:none; border-top:1px solid #E7F0F2; margin:5px 0;"/>
-            <span style="font-size:12px;">Crop: <strong style="text-transform:capitalize;">${p.crop || 'cabbage'}</strong> (${formatNum(p.areaHectares, 2)} ha)</span><br/>
+            <span style="font-size:12px;">Crop: <strong>${cropName}</strong> (${formatNum(p.areaHectares, 2)} ha)</span><br/>
             <span style="font-size:12px;">Est. Harvest: <strong>${p.estimatedHarvestDate || '—'}</strong></span><br/>
             <span style="font-size:12px;">Expected Yield: <strong>${formatNum(tons, 1)} t</strong></span>
           </div>
@@ -1587,6 +1684,12 @@
       $('parcelPlantingDate').value = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
 
       initMap();
+      updateCropFormUI();
+
+      $('parcelCrop').addEventListener('change', updateCropFormUI);
+      $('baseTempC').addEventListener('input', updateCropFormUI);
+      $('targetGdd').addEventListener('input', updateCropFormUI);
+      $('yieldTonsPerHectare').addEventListener('input', updateCropFormUI);
 
       $('modePointBtn').addEventListener('click', () => setLocationMode('point'));
       $('modePolyBtn').addEventListener('click', () => setLocationMode('polygon'));
@@ -1615,13 +1718,31 @@
         const fb = $('parcelFeedback');
         clearFeedback(fb);
 
+        const selectedCrop = $('parcelCrop').value;
         const payload = {
           name: $('parcelName').value.trim(),
           owner: $('parcelOwner').value.trim(),
-          crop: $('parcelCrop').value,
+          crop: selectedCrop,
           areaHectares: parseFloat($('parcelArea').value),
           plantingDate: $('parcelPlantingDate').value
         };
+
+        if (selectedCrop === 'others') {
+          const customName = $('customCropName').value.trim();
+          if (!customName) {
+            showFeedback(fb, 'Please enter a crop name when selecting Others.', true);
+            return;
+          }
+          payload.customCropName = customName;
+
+          const baseVal = parseFloat($('baseTempC').value);
+          const gddVal = parseFloat($('targetGdd').value);
+          const yieldVal = parseFloat($('yieldTonsPerHectare').value);
+
+          if (!Number.isNaN(baseVal)) payload.baseTempC = baseVal;
+          if (!Number.isNaN(gddVal)) payload.targetGdd = gddVal;
+          if (!Number.isNaN(yieldVal)) payload.yieldTPerHa = yieldVal;
+        }
 
         if (state.locationMode === 'point') {
           payload.latitude = parseFloat($('parcelLat').value);
@@ -1644,6 +1765,10 @@
           });
           showFeedback(fb, `Parcel "${payload.name}" registered and harvest projected.`);
           $('parcelName').value = '';
+          $('customCropName').value = '';
+          $('baseTempC').value = '';
+          $('targetGdd').value = '';
+          $('yieldTonsPerHectare').value = '';
           await Promise.all([loadParcels(false), loadForecast(false)]);
         } catch (err) {
           showFeedback(fb, err.message, true);
