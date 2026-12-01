@@ -10,21 +10,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Growing Degree Day (GDD) engine.
- *
- * Plants mature by accumulated *thermal time*, not calendar days:
- *     GDD_day = max( (Tmax + Tmin) / 2 - Tbase , 0 )
- *
- * The engine walks day-by-day from the planting date, adding GDD from:
- *   1. real observed history (Open-Meteo archive, via WeatherService)
- *   2. the ~14-day forecast  (Open-Meteo forecast)
- *   3. a climatological extrapolation (mean GDD/day of the trailing 30 days) beyond that
- * ...and reports the first date the running total reaches the crop's target (1200 for cabbage).
- *
- * {@link #projectFromSeries} is pure (no I/O) and unit-testable on its own;
- * {@link #estimateGrowth} is the thin wrapper that pulls real weather in.
- */
 @Service
 public class GddEngine {
 
@@ -78,12 +63,18 @@ public class GddEngine {
                 harvest, daysToHarvest, basis, false);
     }
 
-    /** Fetch weather for a parcel's location and project its harvest date. */
     public GrowthProjection estimateGrowth(
             WeatherService weather, LocalDate plantingDate, double latitude, double longitude,
             String cropType, LocalDate today
     ) {
-        CropProfile crop = CropProfile.get(cropType);
+        return estimateGrowth(weather, plantingDate, latitude, longitude, CropProfile.get(cropType), today);
+    }
+
+    public GrowthProjection estimateGrowth(
+            WeatherService weather, LocalDate plantingDate, double latitude, double longitude,
+            CropProfile profile, LocalDate today
+    ) {
+        CropProfile crop = profile != null ? profile : CropProfile.CABBAGE;
 
         LocalDate fetchStart = plantingDate.isBefore(today.minusDays(props.getClimatologyWindowDays()))
                 ? plantingDate : today.minusDays(props.getClimatologyWindowDays());
@@ -116,11 +107,11 @@ public class GddEngine {
                 projection.basis(), result.usedSynthetic());
     }
 
-    /** Recomputes a parcel's harvest date / growth status in place from the latest weather. */
     public GrowthProjection refreshParcel(Parcel parcel, WeatherService weather, LocalDate today) {
+        CropProfile profile = parcelProfile(parcel);
         GrowthProjection proj = estimateGrowth(
                 weather, parcel.getPlantingDate(), parcel.getLatitude(), parcel.getLongitude(),
-                parcel.getCropType(), today);
+                profile, today);
         parcel.setEstimatedHarvestDate(proj.harvestDate());
         parcel.setHarvestBasis(proj.basis());
         if (!"harvested".equals(parcel.getStatus())) {
@@ -133,5 +124,16 @@ public class GddEngine {
             }
         }
         return proj;
+    }
+
+    public static CropProfile parcelProfile(Parcel parcel) {
+        CropProfile base = CropProfile.get(parcel.getCropType());
+        String label = (parcel.getCropLabel() != null && !parcel.getCropLabel().isBlank())
+                ? parcel.getCropLabel()
+                : base.displayName();
+        double tBase = parcel.getBaseTempC() != null ? parcel.getBaseTempC() : base.tBaseC();
+        double target = parcel.getTargetGdd() != null ? parcel.getTargetGdd() : base.targetGdd();
+        double yield = parcel.getYieldTPerHa() != null ? parcel.getYieldTPerHa() : base.yieldTPerHa();
+        return new CropProfile(base.key(), label, tBase, target, yield);
     }
 }

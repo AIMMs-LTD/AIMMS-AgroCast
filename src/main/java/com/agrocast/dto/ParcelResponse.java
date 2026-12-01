@@ -8,6 +8,7 @@ public record ParcelResponse(
         String name,
         String owner,
         String cropType,
+        String cropLabel,
         double areaHectares,
         LocalDate plantingDate,
         double latitude,

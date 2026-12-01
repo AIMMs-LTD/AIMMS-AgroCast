@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** A registered farm plot. */
 @Entity
 @Table(name = "parcel")
 public class Parcel {
@@ -20,6 +19,18 @@ public class Parcel {
     @Column(name = "crop_type")
     private String cropType = "cabbage";
 
+    @Column(name = "crop_label")
+    private String cropLabel = "Cabbage";
+
+    @Column(name = "base_temp_c")
+    private Double baseTempC;
+
+    @Column(name = "target_gdd")
+    private Double targetGdd;
+
+    @Column(name = "yield_t_per_ha")
+    private Double yieldTPerHa;
+
     @Column(name = "area_hectares")
     private double areaHectares;
 
@@ -30,20 +41,19 @@ public class Parcel {
     private double longitude;
 
     @Column(name = "geometry_geojson", length = 4000)
-    private String geometryGeojson; // optional GeoJSON Polygon, stored as text
+    private String geometryGeojson;
 
     @Column(name = "estimated_harvest_date")
     private LocalDate estimatedHarvestDate;
 
     @Column(name = "harvest_basis")
-    private String harvestBasis; // observed_forecast | climatology
+    private String harvestBasis;
 
-    private String status = "growing"; // planned | growing | mature | harvested
+    private String status = "growing";
 
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    // ---- getters / setters ----
     public Long getId() { return id; }
 
     public String getName() { return name; }
@@ -54,6 +64,18 @@ public class Parcel {
 
     public String getCropType() { return cropType; }
     public void setCropType(String cropType) { this.cropType = cropType; }
+
+    public String getCropLabel() { return cropLabel; }
+    public void setCropLabel(String cropLabel) { this.cropLabel = cropLabel; }
+
+    public Double getBaseTempC() { return baseTempC; }
+    public void setBaseTempC(Double baseTempC) { this.baseTempC = baseTempC; }
+
+    public Double getTargetGdd() { return targetGdd; }
+    public void setTargetGdd(Double targetGdd) { this.targetGdd = targetGdd; }
+
+    public Double getYieldTPerHa() { return yieldTPerHa; }
+    public void setYieldTPerHa(Double yieldTPerHa) { this.yieldTPerHa = yieldTPerHa; }
 
     public double getAreaHectares() { return areaHectares; }
     public void setAreaHectares(double areaHectares) { this.areaHectares = areaHectares; }
