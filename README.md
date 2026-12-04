@@ -268,3 +268,5 @@ mvn clean install     # downloads dependencies, compiles, runs tests
 * `GET /api/parcels` re-projects every parcel on each call; cached weather keeps this cheap, but
   it will not scale to very large parcel counts without further work.
 * `ddl-auto=update` and **no authentication** — fine for a prototype, not for production.
+#   A g r o C a s t  
+ 
